@@ -16,7 +16,8 @@ public sealed class ModEntry : Mod
     internal const string Prefix="Jasper.FrontierGround_";
     internal static ModEntry Instance;
     private readonly Dictionary<string,Texture2D> textures=new();
-    private readonly Dictionary<string,(uint[] Pixels,int Width)> atlases=new();
+    private readonly Dictionary<string,(uint[] Pixels,int Width)> atlases=new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<xTile.Tiles.TileSheet,int> sheetKinds=new();
     private byte[][] stoneMasks;
     private int[] shadowProfile;
     private readonly Dictionary<(string Season,GroundCell Current,GroundCell North),Texture2D> dirtTextures=new();
@@ -39,10 +40,16 @@ public sealed class ModEntry : Mod
         helper.Events.Content.AssetRequested+=Assets;
         helper.Events.GameLoop.SaveLoaded+=(_,_)=>Recipes();
         helper.Events.GameLoop.DayStarted+=(_,_)=>Recipes();
-        helper.Events.Content.AssetsInvalidated+=(_,e)=> { foreach(var name in e.NamesWithoutLocale) if(name.Name.StartsWith("Maps/",StringComparison.OrdinalIgnoreCase)&&name.Name.EndsWith("_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)&&atlases.ContainsKey(name.Name.Substring(5).Split('_')[0])){foreach(var tex in textures.Values)tex.Dispose();textures.Clear();foreach(var tex in dirtTextures.Values)tex.Dispose();dirtTextures.Clear();atlases.Clear();Helper.GameContent.InvalidateCache(n=>n.Name.StartsWith("Mods/Jasper.FrontierGround/Icon_"));break;} };
+        helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>{ClearTextures();sheetKinds.Clear();};
+        helper.Events.Content.AssetsInvalidated+=(_,e)=> { foreach(var name in e.NamesWithoutLocale) if(name.Name.StartsWith("Maps/",StringComparison.OrdinalIgnoreCase)&&name.Name.EndsWith("_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)&&atlases.ContainsKey(name.Name.Substring(5).Split('_')[0])){ClearTextures();Helper.GameContent.InvalidateCache(n=>n.Name.StartsWith("Mods/Jasper.FrontierGround/Icon_"));break;} };
         var harmony=new Harmony(ModManifest.UniqueID);
         harmony.Patch(AccessTools.Method(typeof(Flooring),"draw"),prefix:new HarmonyMethod(typeof(ModEntry),nameof(Draw)));
         harmony.Patch(AccessTools.Method(typeof(Flooring),"performToolAction"),postfix:new HarmonyMethod(typeof(ModEntry),nameof(RefundUnderlay)));
+    }
+    private void ClearTextures()
+    {
+        foreach(var texture in textures.Values)texture.Dispose();textures.Clear();
+        foreach(var texture in dirtTextures.Values)texture.Dispose();dirtTextures.Clear();atlases.Clear();
     }
     private void Recipes(){for(int i=0;i<Names.Length;i++)Game1.player.craftingRecipes.TryAdd(Prefix+i,0);}
     private void Assets(object sender,AssetRequestedEventArgs e)
@@ -96,7 +103,13 @@ public sealed class ModEntry : Mod
     {
         var layer=location.Map?.GetLayer("Back");if(layer==null||x<0||y<0||x>=layer.LayerWidth||y>=layer.LayerHeight)return -1;
         var tile=layer.Tiles[x,y];
-        return tile==null?-1:GroundPixels.NativeTileId(tile.TileSheet.ImageSource,tile.TileIndex);
+        if(tile==null)return -1;
+        if(!Instance.sheetKinds.TryGetValue(tile.TileSheet,out int kind))
+        {
+            kind=GroundPixels.NativeTileId(tile.TileSheet.ImageSource,0)==0?0:GroundPixels.NativeTileId(tile.TileSheet.ImageSource,305)==GroundPixels.IslandGrass305?1:-1;
+            Instance.sheetKinds[tile.TileSheet]=kind;
+        }
+        return kind==0?tile.TileIndex:kind==1&&tile.TileIndex==305?GroundPixels.IslandGrass305:-1;
     }
     private static int NativeFamily(int index)
     {
@@ -104,16 +117,24 @@ public sealed class ModEntry : Mod
         if(Instance.nativeGrass.ContainsKey(index))return 1;
         if(index==176||index==226||index==227)return 0;        return -1;
     }
-    private Texture2D Texture(string season,int style,int mask,int variant)
+    private (uint[] Pixels,int Width) EnsureAtlas(string season)
     {
-        string key=$"{season}:{style}:{mask}:{variant}";
-        if(textures.TryGetValue(key,out var texture))return texture;
         if(!atlases.TryGetValue(season,out var source))
         {
             var atlas=Game1.content.Load<Texture2D>($"Maps/{season}_outdoorsTileSheet");var pixels=new uint[atlas.Width*atlas.Height];atlas.GetData(pixels);
             source=(pixels,atlas.Width);atlases[season]=source;
         }
+        return source;
+    }
+    private Texture2D Texture(string season,int style,int mask,int variant,int nativeTile=-1)
+    {
+        bool grass=style>=2&&style<=5;
+        // Grass contact shading depends on whether the map shows grass beneath the trimmed fringe.
+        string key=grass?$"{season}:{style}:{mask}:{variant}:{nativeTile}":$"{season}:{style}:{mask}:{variant}";
+        if(textures.TryGetValue(key,out var texture))return texture;
+        var source=EnsureAtlas(season);
         var result=GroundPixels.Compose(source.Pixels,source.Width,style,mask,variant,stoneMasks);
+        if(grass)result=DirtBoundary.GrassContact(source.Pixels,source.Width,result,variant,shadowProfile,nativeTile,visibleGrass);
         texture=new Texture2D(Game1.graphics.GraphicsDevice,16,16);texture.SetData(result);textures[key]=texture;return texture;
     }
     private static int Connections(GameLocation location,int x,int y,int style)
@@ -130,23 +151,22 @@ public sealed class ModEntry : Mod
         }
         return (Same(x,y-1)?1:0)|(Same(x+1,y)?2:0)|(Same(x,y+1)?4:0)|(Same(x-1,y)?8:0)|(Same(x+1,y-1)?16:0)|(Same(x-1,y-1)?32:0)|(Same(x+1,y+1)?64:0)|(Same(x-1,y+1)?128:0);
     }
-    private static GroundCell Snapshot(GameLocation location,int x,int y)
+    private static GroundCell Snapshot(GameLocation location,int x,int y,int? knownMask=null)
     {
         int style=-1,underlay=-1,mask=0;
         if(location.terrainFeatures.TryGetValue(new Vector2(x,y),out var terrain)&&terrain is Flooring floor)
         {
             style=Style(floor.whichFloor.Value);if(style<0)style=-2;
             if(floor.modData.TryGetValue(Underlay,out string value))underlay=Style(value);
-            int ground=style==1?underlay:style;if(ground>=0)mask=Connections(location,x,y,ground);
+            int ground=style==1?underlay:style;if(ground>=0)mask=knownMask??Connections(location,x,y,ground);
         }
-        return new GroundCell(NativeTile(location,x,y),style,underlay,mask,GroundPixels.Hash(x,y)%24);
+        return new GroundCell(NativeTile(location,x,y),style,underlay,mask,style>=0?GroundPixels.Hash(x,y)%24:0);
     }
     private Texture2D DirtTexture(string season,GroundCell current,GroundCell north)
     {
         var key=(season,current,north);if(dirtTextures.TryGetValue(key,out var texture))return texture;
-        Texture(season,6,current.Connections,current.Variant);
-        var source=atlases[season];var dirt=GroundPixels.Compose(source.Pixels,source.Width,6,current.Connections,current.Variant,stoneMasks);
-        var pixels=DirtBoundary.Compose(source.Pixels,source.Width,dirt,current,north,stoneMasks,visibleGrass,nativeShadows,shadowProfile);
+        var source=EnsureAtlas(season);
+        var pixels=DirtBoundary.ComposeCell(source.Pixels,source.Width,current,north,stoneMasks,visibleGrass,nativeShadows,shadowProfile);
         texture=new Texture2D(Game1.graphics.GraphicsDevice,16,16);texture.SetData(pixels);dirtTextures[key]=texture;return texture;
     }
     private static void BlendNativeEdge(SpriteBatch batch,GameLocation location,int x,int y,int style,int direction)
@@ -159,8 +179,7 @@ public sealed class ModEntry : Mod
         string key=$"native:{season}:{index}:{style}:{direction}";
         if(!Instance.textures.TryGetValue(key,out var texture))
         {
-            Instance.Texture(season,style,255,0);
-            var atlas=Instance.atlases[season];var full=GroundPixels.Compose(atlas.Pixels,atlas.Width,style,255,0,Instance.stoneMasks);var pixels=new uint[256];
+            var atlas=Instance.EnsureAtlas(season);var full=GroundPixels.Compose(atlas.Pixels,atlas.Width,style,255,0,Instance.stoneMasks);var pixels=new uint[256];
             for(int py=0;py<16;py++)for(int px=0;px<16;px++)
             {
                 bool band=direction==1?py<9:direction==2?px>6:direction==4?py>6:px<9;
@@ -176,7 +195,7 @@ public sealed class ModEntry : Mod
         int mask=Connections(location,x,y,style);
         if(style>=2&&style<=5){BlendNativeEdge(batch,location,x,y-1,style,4);BlendNativeEdge(batch,location,x+1,y,style,8);BlendNativeEdge(batch,location,x,y+1,style,1);BlendNativeEdge(batch,location,x-1,y,style,2);}
         string season=location.GetSeason().ToString().ToLowerInvariant();
-        var texture=style==6?Instance.DirtTexture(season,Snapshot(location,x,y),Snapshot(location,x,y-1)):Instance.Texture(season,style,mask,GroundPixels.Hash(x,y)%24);
+        var texture=style==0||style==6?Instance.DirtTexture(season,Snapshot(location,x,y,mask),Snapshot(location,x,y-1)):Instance.Texture(season,style,mask,style>=0?GroundPixels.Hash(x,y)%24:0,NativeTile(location,x,y));
         batch.Draw(texture,Game1.GlobalToLocal(new Vector2(x*64,y*64)),null,Color.White,0,Vector2.Zero,4,SpriteEffects.None,1E-09f);
     }
     public static bool Draw(Flooring __instance,SpriteBatch spriteBatch)
@@ -190,4 +209,5 @@ public sealed class ModEntry : Mod
         return false;
     }
 }
+
 

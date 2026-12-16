@@ -52,23 +52,46 @@ foreach(bool sandbox in new[]{false,true})
  // Paint dirt over existing shadow-bearing native borders too (regression for 1.3.3).
  foreach(var cell in Enumerable.Range(24,10).SelectMany(y=>Enumerable.Range(99,24).Select(x=>(X:x,Y:y))).Where(t=>shadows.ContainsKey(Native(t.X,t.Y))).Take(10))fixtures[cell]=6;
  if(Native(100,26)!=201)throw new Exception("Required stale-shadow regression map cell changed: (100,26) must be native tile201");fixtures[(100,26)]=6;
+ // Gemini follow-up cases, each on further free solid-grass cells below native grass:
+ // Stone over Dirt (style 0), placed grass directly above placed dirt (2 over 6), and open paving (style 1).
+ var free=candidates.Where(c=>!Enumerable.Range(-1,3).Any(dy=>Enumerable.Range(-1,3).Any(dx=>fixtures.ContainsKey((c.X+dx,c.Y+dy))))).ToList();
+ (int X,int Y) Take(){var c=free.First();free.RemoveAll(o=>Math.Abs(o.X-c.X)<=2&&Math.Abs(o.Y-c.Y)<=2);return c;}
+ var stoneAt=Take();fixtures[stoneAt]=0;fixtures[(stoneAt.X+1,stoneAt.Y)]=0;
+ var joinAt=Take();fixtures[joinAt]=2;fixtures[(joinAt.X,joinAt.Y+1)]=6;
+ var pavingAt=Take();fixtures[pavingAt]=1;fixtures[(pavingAt.X+1,pavingAt.Y)]=1;
  int Connection(int x,int y,int style){bool Same(int nx,int ny)=>fixtures.TryGetValue((nx,ny),out int other)?GroundPixels.Family(other)==GroundPixels.Family(style):Family(Native(nx,ny))==GroundPixels.Family(style);return (Same(x,y-1)?1:0)|(Same(x+1,y)?2:0)|(Same(x,y+1)?4:0)|(Same(x-1,y)?8:0)|(Same(x+1,y-1)?16:0)|(Same(x-1,y-1)?32:0)|(Same(x+1,y+1)?64:0)|(Same(x-1,y+1)?128:0);}
  GroundCell Snapshot(int x,int y){int style=fixtures.GetValueOrDefault((x,y),-1);return new(Native(x,y),style,-1,style>=0?Connection(x,y,style):0,GroundPixels.Hash(x,y)%24);}
  using var ground=new Bitmap(width*16,height*16);using(var g=Graphics.FromImage(ground)){g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;foreach(var layer in layers)for(int i=0;i<layer.Tiles.Length;i++){if(i%width<98||i%width>=128||i/width<19||i/width>=36)continue;uint raw=layer.Tiles[i],gid=raw&0x0fffffff;if(gid==0)continue;var sheet=sheets.Last(s=>s.First<=gid);if(!loaded.TryGetValue(sheet.File,out var sheetImage)){sheetImage=Load(sheet.File);loaded[sheet.File]=sheetImage;}int tile=(int)(gid-sheet.First);var rect=new Rectangle(tile%sheet.Columns*16,tile/sheet.Columns*16,16,16);if(rect.Bottom>sheetImage.Height)throw new Exception("Tile outside atlas");using var image=sheetImage.Clone(rect,PixelFormat.Format32bppArgb);if((raw&0x20000000)!=0)image.RotateFlip(RotateFlipType.Rotate90FlipX);if((raw&0x80000000)!=0)image.RotateFlip(RotateFlipType.RotateNoneFlipX);if((raw&0x40000000)!=0)image.RotateFlip(RotateFlipType.RotateNoneFlipY);g.DrawImage(image,new Rectangle(i%width*16,i/width*16,16,16),new Rectangle(0,0,16,16),GraphicsUnit.Pixel);}}
- int changed=0,shadowPixels=0;using var before=(Bitmap)ground.Clone();using var after=(Bitmap)ground.Clone();
+ int changed=0,shadowPixels=0;var categories=new Dictionary<int,int>();using var before=(Bitmap)ground.Clone();using var after=(Bitmap)ground.Clone();
  foreach(var f in fixtures)
  {
-  var current=Snapshot(f.Key.X,f.Key.Y);var north=Snapshot(f.Key.X,f.Key.Y-1);var dirt=GroundPixels.Compose(atlas,outdoors.Width,6,current.Connections,current.Variant,stone);
-  var old=(uint[])dirt.Clone();if(shadows.TryGetValue(current.NativeTile,out var original))for(int p=0;p<256;p++)if(original[p]!=0)old[p]=atlas[(current.NativeTile/25*16+p/16)*outdoors.Width+current.NativeTile%25*16+p%16];
-  var corrected=DirtBoundary.Compose(atlas,outdoors.Width,dirt,current,north,stone,visible,shadows,profile);
+  var current=Snapshot(f.Key.X,f.Key.Y);var north=Snapshot(f.Key.X,f.Key.Y-1);var dirt=GroundPixels.Compose(atlas,outdoors.Width,f.Value,current.Connections,current.Variant,stone);
+  // "before" is the last installed behaviour: plain dirt restored only native painted shadows; other styles had no boundary work.
+  var old=(uint[])dirt.Clone();if(f.Value==6&&shadows.TryGetValue(current.NativeTile,out var original))for(int p=0;p<256;p++)if(original[p]!=0)old[p]=atlas[(current.NativeTile/25*16+p/16)*outdoors.Width+current.NativeTile%25*16+p%16];
+  // "after" uses exactly the composition the mod draws.
+  var corrected=f.Value is 0 or 6?DirtBoundary.ComposeCell(atlas,outdoors.Width,current,north,stone,visible,shadows,profile)
+   :f.Value is >=2 and <=5?DirtBoundary.GrassContact(atlas,outdoors.Width,dirt,current.Variant,profile,current.NativeTile,visible):dirt;
+  // Placed grass over native grass must not paint contact shadow over the grass its fringe reveals.
+  if(f.Value is >=2 and <=5)for(int p=0;p<256;p++)if(dirt[p]==0&&corrected[p]!=0&&DirtBoundary.NativeGrassAt(current.NativeTile,p,visible))throw new Exception($"Grass contact shadow drawn over native grass at {f.Key}");
+  if(f.Value==0){int tile=GroundPixels.PatternTile(0,current.Variant);for(int p=0;p<256;p++)if(stone[current.Variant%3][p]!=0&&corrected[p]!=atlas[(tile/25*16+p/16)*outdoors.Width+tile%25*16+p%16])throw new Exception($"Stone over Dirt lost stone pixels at {f.Key}");}
+  if(f.Value==1&&corrected.Count(c=>(c>>24)==0)==0)throw new Exception($"Open paving hides the native ground at {f.Key}");
+  categories[f.Value]=categories.GetValueOrDefault(f.Value)+(old.SequenceEqual(corrected)?0:1);
   if(f.Key.X==100&&f.Key.Y==26){Console.WriteLine($"Regression cell: {current}; north: {north}");for(int row=6;row<=8;row++)if(corrected[row*16+9]!=dirt[row*16+9])throw new Exception("Stale painted shadow fragment at 100,26 column9");}
   if(!old.SequenceEqual(corrected))changed++;shadowPixels+=corrected.Where((v,p)=>v!=dirt[p]).Count();
   foreach(var image in new[]{(Target:before,Pixels:old),(Target:after,Pixels:corrected)}){using var tile=BitmapFrom(image.Pixels,16,16);using var g=Graphics.FromImage(image.Target);g.DrawImage(tile,new Rectangle(f.Key.X*16,f.Key.Y*16,16,16),new Rectangle(0,0,16,16),GraphicsUnit.Pixel);}
  }
  if(changed==0||shadowPixels==0)throw new Exception("Actual-map shadow regression fixture did not exercise the fix: "+layout);
+ // Stone over Dirt and placed grass must both visibly gain boundary shading on the real map.
+ if(categories.GetValueOrDefault(0)==0)throw new Exception($"Stone over Dirt gained no boundary shading: {layout}");
+ {var below=(joinAt.X,joinAt.Y+1);var cell=Snapshot(below.Item1,below.Item2);var plain=GroundPixels.Compose(atlas,outdoors.Width,6,cell.Connections,cell.Variant,stone);
+  var placedAbove=DirtBoundary.ComposeCell(atlas,outdoors.Width,cell,Snapshot(joinAt.X,joinAt.Y),stone,visible,shadows,profile);
+  if(placedAbove.SequenceEqual(plain))throw new Exception($"Dirt below placed grass gained no shaded edge: {layout}");
+  // Placed grass over native grass must look exactly like the native grass itself to the dirt below.
+  var nativeAbove=DirtBoundary.ComposeCell(atlas,outdoors.Width,cell,Snapshot(joinAt.X,joinAt.Y) with {Style=-1,Connections=0},stone,visible,shadows,profile);
+  if(!placedAbove.SequenceEqual(nativeAbove))throw new Exception($"Dirt edge below placed grass differs from the edge below native grass: {layout}");}
  var crop=new Rectangle(98*16,19*16,30*16,17*16);
  foreach(var panel in new[]{(Name:"native",Image:ground),(Name:"before",Image:before),(Name:"after",Image:after)}){using var cropped=panel.Image.Clone(crop,PixelFormat.Format32bppArgb);cropped.Save(Path.Combine(output,$"{layout}-{panel.Name}.png"),ImageFormat.Png);}
- report.Add(new{Layout=layout,MapFile=sandbox?"FrontierFarm_Sandbox.tmx":"FrontierFarm.tmx",Crop="x98..127,y19..35",FixtureCenter=new{center.X,center.Y},Fixtures=fixtures.Select(f=>new{f.Key.X,f.Key.Y,Style=f.Value}),ChangedCells=changed,ShadowPixels=shadowPixels,Note="Actual map Back layers and Earthy spring atlas; explicit test placements, not a saved-game screenshot. Buildings, fences and shaders omitted."});
+ report.Add(new{Layout=layout,MapFile=sandbox?"FrontierFarm_Sandbox.tmx":"FrontierFarm.tmx",Crop="x98..127,y19..35",FixtureCenter=new{center.X,center.Y},Fixtures=fixtures.Select(f=>new{f.Key.X,f.Key.Y,Style=f.Value}),ChangedCells=changed,ShadowPixels=shadowPixels,ChangedByStyle=categories.ToDictionary(p=>p.Key.ToString(),p=>p.Value),Cases=new{StoneOverDirt=new{stoneAt.X,stoneAt.Y},GrassAboveDirt=new{joinAt.X,joinAt.Y},OpenPaving=new{pavingAt.X,pavingAt.Y}},Note="Actual map Back layers and Earthy spring atlas; explicit test placements, not a saved-game screenshot. Buildings, fences and shaders omitted."});
  foreach(var image in loaded.Values)image.Dispose();Console.WriteLine($"PASS {layout}: {changed} corrected cells, {shadowPixels} shadow pixels, {fixtures.Count} actual-map fixtures");
 }
 File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));

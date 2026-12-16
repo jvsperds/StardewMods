@@ -3,6 +3,16 @@ namespace FrontierGround;
 // Pure pixel composition, shared by the runtime and the offline QC renderer.
 public static class GroundPixels
 {
+    // One-pixel contour and deepest-shadow coverage measured from native grass-border tile 201.
+    private static readonly int[] NativeContour={9,10,9,9,10,7,8,9,7,6,7,9,7,6,5,6};
+    private static readonly bool[] NativeDeepShadow={false,false,false,true,false,true,true,false,true,true,true,true,true,true,true,true};
+    public static int Fringe(int coordinate,int variant,int side)=>1+(NativeContour[(coordinate+variant*3+side*5)&15]-5)/2;
+    public static uint Shadow(uint[] atlas,int width,int[] profile,int distance,int x,int variant)
+    {
+        if(distance<1||distance>profile.Length)return 0;
+        if(distance==3&&!NativeDeepShadow[(x+variant)&15])return 0;
+        int source=profile[distance-1];return atlas[source/400*width+source%400];
+    }
     public const int IslandGrass305=100305;
     public static int NativeTileId(string imageSource,int tileIndex)
     {
@@ -42,8 +52,8 @@ public static class GroundPixels
             if(style==0&&!stone)color=atlas[(176/25*16+y)*width+176%25*16+x];
             // A several-pixel fringe, rounded convex corners, and diagonal concave corners.
             // Connected edges are never trimmed, so adjacent cells have no transparent seams.
-            int left=1+Hash(y/3,7)%3,right=1+Hash(y/3,19)%3;
-            int top=1+Hash(x/3,29)%3,bottom=1+Hash(x/3,41)%3;
+            int left=Fringe(y,variant,0),right=Fringe(y,variant,1);
+            int top=Fringe(x,variant,2),bottom=Fringe(x,variant,3);
             bool cut=((mask&8)==0&&x<left)||((mask&2)==0&&x>=16-right)||((mask&1)==0&&y<top)||((mask&4)==0&&y>=16-bottom);
             if((mask&9)==0&&x+y<8)cut=true;
             if((mask&3)==0&&15-x+y<8)cut=true;
