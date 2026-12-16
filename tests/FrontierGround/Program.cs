@@ -18,3 +18,30 @@ for(int ground=2;ground<7;ground++){
  if(GroundPixels.TryLayer(1,ground,1,out _,out _))throw new Exception("Duplicate layering accepted");
 }
 Console.WriteLine("PASS: 43,008 ground cases, native pixel/orientation preservation, opacity, connections and layer conservation.");
+
+var grassMasks=JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/native-grass-masks.json"))).ToDictionary(p=>p.Key,p=>Convert.FromBase64String(p.Value));
+var shadowMasks=JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/native-shadow-masks.json"))).ToDictionary(p=>p.Key,p=>Convert.FromBase64String(p.Value));
+var profile=JsonSerializer.Deserialize<int[]>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/native-shadow-profile.json")));
+// New dirt boundary in a solid native grass tile has no original painted shadow to restore.
+var current=new GroundCell(175,6,-1,14,0);var north=new GroundCell(175,-1,-1,0,0);
+var dirt=GroundPixels.Compose(atlas,width,6,14,0,masks);var bordered=DirtBoundary.Compose(atlas,width,dirt,current,north,masks,grassMasks,shadowMasks,profile);
+if(bordered.SequenceEqual(dirt))throw new Exception("New opening in solid native grass has no border shadow");
+for(int i=0;i<256;i++)if(dirt[i]==0&&bordered[i]!=0)throw new Exception("Shadow overwrote uncovered map pixels");
+// With dirt on both sides, there must be no shadow along the internal seam.
+current=new GroundCell(176,6,-1,255,0);north=new GroundCell(176,6,-1,255,0);dirt=GroundPixels.Compose(atlas,width,6,255,0,masks);
+if(!DirtBoundary.Compose(atlas,width,dirt,current,north,masks,grassMasks,shadowMasks,profile).SequenceEqual(dirt))throw new Exception("Internal dirt seam received shadow");
+// Ordinary flooring above must occlude the native grass, not cast a grass-border shadow.
+north=new GroundCell(175,-2,-1,0,0);
+if(!DirtBoundary.Compose(atlas,width,dirt,current,north,masks,grassMasks,shadowMasks,profile).SequenceEqual(dirt))throw new Exception("Grass leaked through ordinary flooring");
+Console.WriteLine("PASS: new native-grass openings gain shadows, internal dirt seams stay clear, and ordinary floors occlude grass.");
+// Exact council regression: old shadow islands in real Frontier cell (100,26), tile 201.
+current=new GroundCell(201,6,-1,74,13);north=new GroundCell(175,-1,-1,0,2);dirt=GroundPixels.Compose(atlas,width,6,74,13,masks);
+bordered=DirtBoundary.Compose(atlas,width,dirt,current,north,masks,grassMasks,shadowMasks,profile);
+for(int y=6;y<=8;y++)if(bordered[y*16+9]!=dirt[y*16+9])throw new Exception("Obsolete native shadow island survived below the new contour");
+// Frontier's native island-sheet grass must be recognized only on its known grass tile.
+if(GroundPixels.NativeTileId("Maps/spring_island_tilesheet_1.png",305)!=GroundPixels.IslandGrass305||GroundPixels.NativeTileId("other_sheet.png",305)!=-1)throw new Exception("Island grass classification incorrect");
+current=new GroundCell(GroundPixels.IslandGrass305,6,-1,14,0);dirt=GroundPixels.Compose(atlas,width,6,14,0,masks);
+var island=DirtBoundary.Compose(atlas,width,dirt,current,north,masks,grassMasks,shadowMasks,profile);
+var ordinary=DirtBoundary.Compose(atlas,width,dirt,current with {NativeTile=175},north,masks,grassMasks,shadowMasks,profile);
+if(!island.SequenceEqual(ordinary))throw new Exception("Island grass opening has incomplete shadow");
+Console.WriteLine("PASS: tile201 stale-shadow islands removed and native island-sheet grass matches solid-grass boundary shading.");

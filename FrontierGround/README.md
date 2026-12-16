@@ -32,3 +32,8 @@ Adds a short downward contact shadow along exposed grass contours. Connected int
 ## 1.3.3
 Corrects the shadow fix: removes the added grass contact shadow from 1.3.2. Frontier Dirt now preserves the original painted native grass-border shadow over the dirt tile. Fixed source-pixel masks select native shadow pixels, and colours come from the currently loaded seasonal tilesheet. No additional shadow is invented.
 
+
+## 1.3.4
+Fixes newly created grass-to-dirt boundaries, not just shadows already baked into the original map tile. The compositor checks the visible native/placed grass above each dirt pixel, selects shades from the native tile201 shadow profile, and suppresses obsolete baked shadows when dirt replaces the grass that cast them. Cached output includes current and northern cell snapshots. Native island-sheet grass tile 305 is supported explicitly. Painted shadow pixels are reused only while their original grass contour remains exposed. No map or save edits are needed.
+
+Run tests/FrontierGround for boundary regressions. tools/FrontierGroundMapQc takes an SVE source checkout, installed Mods folder, and output folder. It renders the real standard/sandbox ground maps with explicit test dirt placements; buildings and shaders are omitted. Original art is loaded locally and not redistributed.

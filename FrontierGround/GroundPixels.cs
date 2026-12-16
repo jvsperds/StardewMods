@@ -3,6 +3,14 @@ namespace FrontierGround;
 // Pure pixel composition, shared by the runtime and the offline QC renderer.
 public static class GroundPixels
 {
+    public const int IslandGrass305=100305;
+    public static int NativeTileId(string imageSource,int tileIndex)
+    {
+        string sheet=System.IO.Path.GetFileNameWithoutExtension(imageSource.Replace('\\','/'));
+        if(sheet.EndsWith("_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))return tileIndex;
+        if(sheet.EndsWith("_island_tilesheet_1",StringComparison.OrdinalIgnoreCase)&&tileIndex==305)return IslandGrass305;
+        return -1;
+    }
     public static int Hash(int x,int y) { unchecked { uint h=(uint)(x*73856093 ^ y*19349663);h^=h>>13;h*=1274126177;return (int)(h&0x7fffffff); } }
     public static bool TryLayer(int existing,int underlay,int incoming,out int top,out int bottom)
     {
@@ -53,11 +61,3 @@ public static class GroundPixels
     }
     private static uint Shade(uint c,float m)=>((uint)Math.Min(255,(c&255)*m))|((uint)Math.Min(255,((c>>8)&255)*m)<<8)|((uint)Math.Min(255,((c>>16)&255)*m)<<16)|(c&0xFF000000);
 }
-
-
-
-
-
-
-
-

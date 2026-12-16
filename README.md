@@ -48,3 +48,5 @@ Mods load artwork from the user's installed game and content packs. No ownership
 
 Public source hosting is separate from Nexus publication. Nexus pages, redistribution permissions, supported-version matrices and release QA have not yet been finalized.
 
+
+For native-border visual regression tests on Windows: dotnet run --project tools/FrontierGroundMapQc -- <SVE-source-checkout> <installed-Mods-folder> <output-folder>. This loads local artwork and real standard/sandbox map ground, adds explicit test placements and produces before/after PNGs and report.json. It does not read or modify a save.
