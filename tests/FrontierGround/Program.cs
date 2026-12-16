@@ -71,6 +71,23 @@ var onDirt=DirtBoundary.ComposeCell(atlas,width,dirtBelow,new GroundCell(176,2,-
 var onGrass=DirtBoundary.ComposeCell(atlas,width,dirtBelow with {NativeTile=175},new GroundCell(175,2,-1,11,0),masks,grassMasks,shadowMasks,profile);
 if(TopFilled(onDirt)==0)throw new Exception("Gap left between placed grass on native dirt and the dirt below");
 if(TopFilled(onGrass)!=0)throw new Exception("Dirt below placed grass over native grass gained a straight filled band");
+// Council round 2 (Gemini): the gap fill must keep side fringes and corner cuts, for every outline and variant.
+int fills=0;
+foreach(int nativeBelow in new[]{175,176})for(int m=0;m<256;m++)for(int v=0;v<24;v++)foreach(int ground in new[]{0,6})
+{
+ var cell=new GroundCell(nativeBelow,ground,-1,m,v);var plain=GroundPixels.Compose(atlas,width,ground,m,v,masks);
+ var composed=DirtBoundary.ComposeCell(atlas,width,cell,new GroundCell(176,2,-1,11,0),masks,grassMasks,shadowMasks,profile);
+ for(int p=0;p<256;p++)if(plain[p]==0&&composed[p]!=0)
+ {
+  int px=p%16,py=p/16;fills++;
+  if((m&1)!=0||py>=GroundPixels.Fringe(px,v,2)||GroundPixels.Trimmed(m,v,px,py,includeTop:false))throw new Exception($"Gap fill escaped the top fringe at ({px},{py}), mask {m}, variant {v}, style {ground}");
+ }
+}
+if(fills==0)throw new Exception("Gap fill never ran");
+// Open paving layered over Frontier Dirt draws its dirt underlay without throwing.
+var layered=new GroundCell(175,1,6,14,5);var asDirt=new GroundCell(175,6,-1,14,5);
+if(!DirtBoundary.ComposeCell(atlas,width,layered,north,masks,grassMasks,shadowMasks,profile).SequenceEqual(DirtBoundary.ComposeCell(atlas,width,asDirt,north,masks,grassMasks,shadowMasks,profile)))throw new Exception("Paving over dirt underlay differs from plain dirt");
+Console.WriteLine($"PASS: gap fill restores only top-fringe pixels ({fills} across 24,576 outlines) and open paving over dirt composes its underlay.");
 Console.WriteLine("PASS: placed-grass contact shadow shades revealed dirt only, never revealed native or island grass.");
 Console.WriteLine($"PASS: dirt closes the gap under grass on native dirt ({TopFilled(onDirt)} px) and keeps its natural edge under grass on native grass.");
 Console.WriteLine($"PASS: Stone over Dirt keeps {stonesKept} native stone pixels across 24 variants and gains {stoneShaded} border-shadow pixels below grass.");

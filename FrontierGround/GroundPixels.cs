@@ -7,6 +7,25 @@ public static class GroundPixels
     private static readonly int[] NativeContour={9,10,9,9,10,7,8,9,7,6,7,9,7,6,5,6};
     private static readonly bool[] NativeDeepShadow={false,false,false,true,false,true,true,false,true,true,true,true,true,true,true,true};
     public static int Fringe(int coordinate,int variant,int side)=>1+(NativeContour[(coordinate+variant*3+side*5)&15]-5)/2;
+    /// <summary>Whether a cell's outline trims this pixel: a fringe on each unconnected side, rounded
+    /// convex corners, and diagonal concave corners. Connected edges are never trimmed, so adjacent
+    /// cells have no transparent seams. With includeTop false, the top fringe alone is ignored.</summary>
+    public static bool Trimmed(int mask,int variant,int x,int y,bool includeTop=true)
+    {
+        if((mask&8)==0&&x<Fringe(y,variant,0))return true;
+        if((mask&2)==0&&x>=16-Fringe(y,variant,1))return true;
+        if(includeTop&&(mask&1)==0&&y<Fringe(x,variant,2))return true;
+        if((mask&4)==0&&y>=16-Fringe(x,variant,3))return true;
+        if((mask&9)==0&&x+y<8)return true;
+        if((mask&3)==0&&15-x+y<8)return true;
+        if((mask&6)==0&&30-x-y<8)return true;
+        if((mask&12)==0&&x+15-y<8)return true;
+        if((mask&9)==9&&(mask&32)==0&&x+y<5)return true;
+        if((mask&3)==3&&(mask&16)==0&&15-x+y<5)return true;
+        if((mask&6)==6&&(mask&64)==0&&30-x-y<5)return true;
+        if((mask&12)==12&&(mask&128)==0&&x+15-y<5)return true;
+        return false;
+    }
     public static uint Shadow(uint[] atlas,int width,int[] profile,int distance,int x,int variant)
     {
         if(distance<1||distance>profile.Length)return 0;
@@ -52,18 +71,7 @@ public static class GroundPixels
             if(style==0&&!stone)color=atlas[(176/25*16+y)*width+176%25*16+x];
             // A several-pixel fringe, rounded convex corners, and diagonal concave corners.
             // Connected edges are never trimmed, so adjacent cells have no transparent seams.
-            int left=Fringe(y,variant,0),right=Fringe(y,variant,1);
-            int top=Fringe(x,variant,2),bottom=Fringe(x,variant,3);
-            bool cut=((mask&8)==0&&x<left)||((mask&2)==0&&x>=16-right)||((mask&1)==0&&y<top)||((mask&4)==0&&y>=16-bottom);
-            if((mask&9)==0&&x+y<8)cut=true;
-            if((mask&3)==0&&15-x+y<8)cut=true;
-            if((mask&6)==0&&30-x-y<8)cut=true;
-            if((mask&12)==0&&x+15-y<8)cut=true;
-            if((mask&9)==9&&(mask&32)==0&&x+y<5)cut=true;
-            if((mask&3)==3&&(mask&16)==0&&15-x+y<5)cut=true;
-            if((mask&6)==6&&(mask&64)==0&&30-x-y<5)cut=true;
-            if((mask&12)==12&&(mask&128)==0&&x+15-y<5)cut=true;
-            if(cut&&!stone)continue;
+            if(Trimmed(mask,variant,x,y)&&!stone)continue;
             if(style>=2 && style<=5 && style%2==1)color=Shade(color,0.76f);
             result[y*16+x]=color;
         }

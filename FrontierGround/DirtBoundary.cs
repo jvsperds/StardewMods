@@ -27,6 +27,8 @@ public static class DirtBoundary
     public static uint[] ComposeCell(uint[] atlas,int width,GroundCell current,GroundCell north,
         byte[][] stoneMasks,Dictionary<int,byte[]> grassMasks,Dictionary<int,byte[]> shadowMasks,int[] shadowProfile)
     {
+        // Open paving over Frontier Dirt draws its dirt underlay here; the paving is drawn on top separately.
+        if(current.Style==1)current=current with {Style=current.Underlay,Underlay=-1};
         if(current.Style!=0&&current.Style!=6)throw new ArgumentException("Only dirt-backed styles (0, 6) use the dirt boundary.",nameof(current));
         var baseCell=GroundPixels.Compose(atlas,width,current.Style,current.Connections,current.Variant,stoneMasks);
         return Compose(atlas,width,baseCell,current,north,stoneMasks,grassMasks,shadowMasks,shadowProfile);
@@ -68,9 +70,11 @@ public static class DirtBoundary
                 // this cell. If it reveals more (native) grass, the dirt keeps its natural edge.
                 if(Grass(x,-1))continue;
                 bool joins=false;for(int dy=2;dy<=4;dy++)if(Grass(x,-dy)){joins=true;break;}
-                if(!joins)continue;
-                for(int y=0;y<4&&output[y*16+x]==0;y++)
-                    output[y*16+x]=atlas[(baseTile/25*16+y)*width+baseTile%25*16+x];
+                if(!joins||(current.Connections&1)!=0)continue;
+                // Restore only what the top fringe trimmed; side fringes and corner cuts keep the cell's outline.
+                for(int y=0;y<GroundPixels.Fringe(x,current.Variant,2);y++)
+                    if(output[y*16+x]==0&&!GroundPixels.Trimmed(current.Connections,current.Variant,x,y,includeTop:false))
+                        output[y*16+x]=atlas[(baseTile/25*16+y)*width+baseTile%25*16+x];
             }
         }
         for(int y=0;y<16;y++)for(int x=0;x<16;x++)
