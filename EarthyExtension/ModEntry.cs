@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+
+namespace EarthyExtension;
+
+public sealed class ModEntry : Mod
+{
+    private Config Settings;
+    private PaletteData Data;
+    private Dictionary<uint, uint> Colours;
+    private readonly Dictionary<string, string> Report = new(StringComparer.OrdinalIgnoreCase);
+
+    public override void Entry(IModHelper helper)
+    {
+        Settings = helper.ReadConfig<Config>();
+        Data = helper.Data.ReadJsonFile<PaletteData>("palette.json");
+        if (Data == null)
+        {
+            Monitor.Log("Missing palette.json; no textures will be changed.", LogLevel.Error);
+            return;
+        }
+        Colours = Data.Colours.ToDictionary(p => uint.Parse(p.Key, NumberStyles.HexNumber), p => uint.Parse(p.Value, NumberStyles.HexNumber));
+        helper.ConsoleCommands.Add("earthy_report", "List recoloured textures and changed pixel counts for this session.", (_, _) =>
+        {
+            foreach (var entry in Report.OrderBy(p => p.Key))
+                Monitor.Log($"{entry.Key}: {entry.Value}", LogLevel.Info);
+        });
+        helper.Events.Content.AssetRequested += (_, e) =>
+        {
+            if (!Settings.Enabled || e.DataType != typeof(Texture2D))
+                return;
+            string name = e.NameWithoutLocale.Name.Replace('\\', '/');
+            bool tractor = name.Equals("Mods/Pathoschild.TractorMod/Tractor", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("Mods/Pathoschild.TractorMod/Garage", StringComparison.OrdinalIgnoreCase);
+            bool building = name.StartsWith("Buildings/", StringComparison.OrdinalIgnoreCase)
+                && !name.Contains("PaintMask", StringComparison.OrdinalIgnoreCase)
+                && !name.EndsWith("/Error", StringComparison.OrdinalIgnoreCase)
+                && !name.Contains("Pet Bowl", StringComparison.OrdinalIgnoreCase)
+                && !name.EndsWith("/Shipping Bin", StringComparison.OrdinalIgnoreCase)
+                && !name.EndsWith("/TractorGarage", StringComparison.OrdinalIgnoreCase);
+            bool map = Settings.FrontierTiles && Data.Tiles.ContainsKey(name);
+            bool bridge = Settings.PlankBridges && name.Equals("LooseSprites/SuspensionBridge", StringComparison.OrdinalIgnoreCase);
+            bool minecart = Settings.Minecarts && name.StartsWith("Maps/", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith("_outdoorsTileSheet", StringComparison.OrdinalIgnoreCase);
+            if (!(tractor && Settings.Tractor) && !(building && Settings.FarmBuildings) && !map && !bridge && !minecart)
+                return;
+
+            // Execute after CP's existing Earthy patches. Exclude their rectangles on shared atlases.
+            e.Edit(asset =>
+            {
+                var image = asset.AsImage();
+                var pixels = new Color[image.Data.Width * image.Data.Height];
+                image.Data.GetData(pixels);
+                bool[] allowed = null;
+                if (map)
+                {
+                    allowed = new bool[pixels.Length];
+                    foreach (string cell in Data.Tiles[name])
+                    {
+                        string[] xy = cell.Split(',');
+                        var rect = new Rectangle(int.Parse(xy[0]) * 16, int.Parse(xy[1]) * 16, 16, 16);
+                        for (int py = rect.Top; py < Math.Min(rect.Bottom, image.Data.Height); py++)
+                        {
+                            for (int px = rect.Left; px < Math.Min(rect.Right, image.Data.Width); px++)
+                                allowed[py * image.Data.Width + px] = true;
+                        }
+                    }
+                    if (Data.Protected.TryGetValue(name, out var protectedAreas))
+                    {
+                        foreach (var r in protectedAreas)
+                        {
+                            for (int py = r.Y; py < Math.Min(r.Y + r.Height, image.Data.Height); py++)
+                            {
+                                for (int px = r.X; px < Math.Min(r.X + r.Width, image.Data.Width); px++)
+                                    allowed[py * image.Data.Width + px] = false;
+                            }
+                        }
+                    }
+                }
+                var cache = new Dictionary<uint, uint>();
+                int changed = 0;
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    int x = i % image.Data.Width, y = i / image.Data.Width;
+                    // Two stacked vanilla cart sprite cells; exclude the bus, track, lamps and UI.
+                    bool cartPixel = minecart && x >= 128 && x < 144 && y >= 592 && y < 624;
+                    if (allowed != null && !allowed[i] && !cartPixel || !map && minecart && !cartPixel)
+                        continue;
+                    uint original = pixels[i].PackedValue;
+                    uint recoloured;
+                    if (cartPixel)
+                        recoloured = Palette.Recolour(original, Colours, true);
+                    else if (!cache.TryGetValue(original, out recoloured))
+                    {
+                        recoloured = Palette.Recolour(original, Colours, building || tractor);
+                        cache[original] = recoloured;
+                    }
+                    if (original != recoloured)
+                    {
+                        pixels[i] = new Color { PackedValue = recoloured };
+                        changed++;
+                    }
+                }
+                image.Data.SetData(pixels);
+                Report[name] = $"{changed:N0} pixels recoloured; dimensions {image.Data.Width}x{image.Data.Height} preserved";
+            }, (AssetEditPriority)10000);
+        };
+    }
+}
+
+public sealed class Config
+{
+    public bool Enabled { get; set; } = true;
+    public bool FarmBuildings { get; set; } = true;
+    public bool Tractor { get; set; } = true;
+    public bool FrontierTiles { get; set; } = true;
+    public bool PlankBridges { get; set; } = true;
+    public bool Minecarts { get; set; } = true;
+}
+
+public sealed class PaletteData
+{
+    public Dictionary<string, string> Colours { get; set; } = new();
+    public Dictionary<string, HashSet<string>> Tiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, List<Area>> Protected { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+public sealed class Area
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+}

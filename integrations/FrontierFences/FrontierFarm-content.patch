@@ -1,0 +1,33 @@
+diff --git a/Frontier Farm/[CP] Frontier Farm/content.json b/Frontier Farm/[CP] Frontier Farm/content.json
+index b339766..c7e7c8c 100644
+--- a/Frontier Farm/[CP] Frontier Farm/content.json	
++++ b/Frontier Farm/[CP] Frontier Farm/content.json	
+@@ -1,6 +1,10 @@
+ ﻿{
+     "Format": "2.0.0",
+     "ConfigSchema": {
++        "UseInteractiveFences": {
++            "AllowValues": "true, false",
++            "Default": "false"
++        },
+         "SandboxLayout": {
+             "AllowValues": "true, false",
+             "Default": "false"
+@@ -71,6 +75,17 @@
+         }
+     ],
+     "Changes": [
++        {
++            "Action": "EditMap",
++            "Target": "Maps/Farm_FrontierFarm, Maps/Custom_FerngillRepublicFrontier",
++            "MapProperties": {
++                "SVE.InteractiveFrontierFences": "true"
++            },
++            "When": {
++                "FarmType": "FrontierFarm",
++                "UseInteractiveFences": "true"
++            }
++        },
+         {
+             "Action": "EditData",
+             "Target": "Data/AdditionalFarms",

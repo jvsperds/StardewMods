@@ -1,0 +1,9 @@
+{
+  "Name": "Frame Diagnostics",
+  "Author": "Jasper",
+  "Version": "1.0.0",
+  "Description": "Records frame hitches and what happened during them (asset loads, cache invalidations, garbage collection, warps) to find the cause of stutter.",
+  "UniqueID": "Jasper.FrameDiagnostics",
+  "EntryDll": "FrameDiagnostics.dll",
+  "MinimumApiVersion": "4.1.0"
+}

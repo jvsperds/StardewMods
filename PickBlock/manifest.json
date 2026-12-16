@@ -1,0 +1,13 @@
+{
+  "Name": "Pick Block",
+  "Author": "Jasper",
+  "Version": "1.0.0",
+  "Description": "Middle-click a placed object to retrieve its matching item into the selected toolbar slot.",
+  "UniqueID": "Jasper.PickBlock",
+  "EntryDll": "PickBlock.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "furyx639.BetterChests", "IsRequired": false },
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}

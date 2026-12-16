@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+artifacts/
+**/logs/
+**/config.json
+**/data/
+*.dll
+*.pdb
+*.zip
+*.nettrace
+*.speedscope.json
+*.save
+*.vortex_backup
+.vs/
+.idea/
+.env
+.env.*
