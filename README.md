@@ -1,4 +1,4 @@
-# Jasper's Stardew Mods
+# Stardew Mods
 
 Custom SMAPI mods made for a Stardew Valley 1.6 playthrough with Stardew Valley Expanded, Frontier Farm and Earthy Recolour.
 
