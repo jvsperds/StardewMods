@@ -26,7 +26,7 @@ public static class DirtBoundary
             if(coverage!=null&&(coverage[py*16+x]>>24)!=0)return style>=2&&style<=5;
             // An ordinary floor has no Frontier style and must not expose native grass beneath it.
             if(style==-2)return false;
-            return grassMasks.TryGetValue(cell.NativeTile,out var mask)&&mask[py*16+x]!=0;
+            return cell.NativeTile==GroundPixels.IslandGrass305 || grassMasks.TryGetValue(cell.NativeTile,out var mask)&&mask[py*16+x]!=0;
         }
         shadowMasks.TryGetValue(current.NativeTile,out var nativeShadow);
         grassMasks.TryGetValue(current.NativeTile,out var originalGrass);
@@ -50,3 +50,4 @@ public static class DirtBoundary
         return output;
     }
 }
+

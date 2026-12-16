@@ -19,7 +19,7 @@ for(int ground=2;ground<7;ground++){
 }
 Console.WriteLine("PASS: 43,008 ground cases, native pixel/orientation preservation, opacity, connections and layer conservation.");
 
-var grassMasks=JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/native-grass-masks.json"))).ToDictionary(p=>p.Key,p=>Convert.FromBase64String(p.Value));
+var grassMasks=JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/visible-grass-masks.json"))).ToDictionary(p=>p.Key,p=>Convert.FromBase64String(p.Value));
 var shadowMasks=JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/native-shadow-masks.json"))).ToDictionary(p=>p.Key,p=>Convert.FromBase64String(p.Value));
 var profile=JsonSerializer.Deserialize<int[]>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/native-shadow-profile.json")));
 // New dirt boundary in a solid native grass tile has no original painted shadow to restore.
@@ -45,3 +45,11 @@ var island=DirtBoundary.Compose(atlas,width,dirt,current,north,masks,grassMasks,
 var ordinary=DirtBoundary.Compose(atlas,width,dirt,current with {NativeTile=175},north,masks,grassMasks,shadowMasks,profile);
 if(!island.SequenceEqual(ordinary))throw new Exception("Island grass opening has incomplete shadow");
 Console.WriteLine("PASS: tile201 stale-shadow islands removed and native island-sheet grass matches solid-grass boundary shading.");
+
+var connections=JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/native-grass-masks.json")));
+if(connections.Count!=64||connections.ContainsKey(178)||connections.ContainsKey(252))throw new Exception("Shadow detection changed native grass connection rules");
+foreach(var name in new[]{"native-grass-masks.json","visible-grass-masks.json","native-shadow-masks.json"}){
+ var data=JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets",name)));
+ if(data.Any(p=>p.Key<0||p.Key>=1975||Convert.FromBase64String(p.Value).Length!=256))throw new Exception("Invalid native atlas mask key or size");
+}
+Console.WriteLine("PASS: native grass connection masks unchanged; broader visibility masks affect shadows only; all atlas keys and mask sizes valid.");

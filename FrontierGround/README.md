@@ -37,3 +37,6 @@ Corrects the shadow fix: removes the added grass contact shadow from 1.3.2. Fron
 Fixes newly created grass-to-dirt boundaries, not just shadows already baked into the original map tile. The compositor checks the visible native/placed grass above each dirt pixel, selects shades from the native tile201 shadow profile, and suppresses obsolete baked shadows when dirt replaces the grass that cast them. Cached output includes current and northern cell snapshots. Native island-sheet grass tile 305 is supported explicitly. Painted shadow pixels are reused only while their original grass contour remains exposed. No map or save edits are needed.
 
 Run tests/FrontierGround for boundary regressions. tools/FrontierGroundMapQc takes an SVE source checkout, installed Mods folder, and output folder. It renders the real standard/sandbox ground maps with explicit test dirt placements; buildings and shaders are omitted. Original art is loaded locally and not redistributed.
+
+Shadow visibility uses a separate mask table from native grass connections. The original 64 connection masks remain unchanged; small grass fragments in mostly-dirt tiles are considered only when reconstructing shadows. Island-sheet grass tile305 uses an internal semantic ID, not an outdoors-atlas index or a JSON key.
+

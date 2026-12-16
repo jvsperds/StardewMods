@@ -10,7 +10,7 @@ if(args.Length<3)throw new Exception("Usage: <SVE-source-root> <installed-Mods> 
 string source=Path.GetFullPath(args[0]),mods=Path.GetFullPath(args[1]),output=Path.GetFullPath(args[2]);Directory.CreateDirectory(output);
 string root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../")),game=Directory.GetParent(mods)!.FullName;
 Dictionary<int,byte[]> Masks(string name)=>JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets",name)))!.ToDictionary(p=>p.Key,p=>Convert.FromBase64String(p.Value));
-var grass=Masks("native-grass-masks.json");var shadows=Masks("native-shadow-masks.json");
+var grass=Masks("native-grass-masks.json");var visible=Masks("visible-grass-masks.json");var shadows=Masks("native-shadow-masks.json");
 var stone=JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/stone-masks.json")))!.Select(Convert.FromBase64String).ToArray();
 var profile=JsonSerializer.Deserialize<int[]>(File.ReadAllText(Path.Combine(root,"FrontierGround/assets/native-shadow-profile.json")))!;
 uint Pack(Color c)=>(uint)(c.R|c.G<<8|c.B<<16|c.A<<24);Color Unpack(uint c)=>Color.FromArgb((int)(c>>24),(int)(c&255),(int)(c>>8&255),(int)(c>>16&255));
@@ -60,7 +60,7 @@ foreach(bool sandbox in new[]{false,true})
  {
   var current=Snapshot(f.Key.X,f.Key.Y);var north=Snapshot(f.Key.X,f.Key.Y-1);var dirt=GroundPixels.Compose(atlas,outdoors.Width,6,current.Connections,current.Variant,stone);
   var old=(uint[])dirt.Clone();if(shadows.TryGetValue(current.NativeTile,out var original))for(int p=0;p<256;p++)if(original[p]!=0)old[p]=atlas[(current.NativeTile/25*16+p/16)*outdoors.Width+current.NativeTile%25*16+p%16];
-  var corrected=DirtBoundary.Compose(atlas,outdoors.Width,dirt,current,north,stone,grass,shadows,profile);
+  var corrected=DirtBoundary.Compose(atlas,outdoors.Width,dirt,current,north,stone,visible,shadows,profile);
   if(f.Key.X==100&&f.Key.Y==26){Console.WriteLine($"Regression cell: {current}; north: {north}");for(int row=6;row<=8;row++)if(corrected[row*16+9]!=dirt[row*16+9])throw new Exception("Stale painted shadow fragment at 100,26 column9");}
   if(!old.SequenceEqual(corrected))changed++;shadowPixels+=corrected.Where((v,p)=>v!=dirt[p]).Count();
   foreach(var image in new[]{(Target:before,Pixels:old),(Target:after,Pixels:corrected)}){using var tile=BitmapFrom(image.Pixels,16,16);using var g=Graphics.FromImage(image.Target);g.DrawImage(tile,new Rectangle(f.Key.X*16,f.Key.Y*16,16,16),new Rectangle(0,0,16,16),GraphicsUnit.Pixel);}
@@ -72,4 +72,5 @@ foreach(bool sandbox in new[]{false,true})
  foreach(var image in loaded.Values)image.Dispose();Console.WriteLine($"PASS {layout}: {changed} corrected cells, {shadowPixels} shadow pixels, {fixtures.Count} actual-map fixtures");
 }
 File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));
+
 

@@ -23,11 +23,13 @@ public sealed class ModEntry : Mod
 
     private Dictionary<int,byte[]> nativeGrass;
     private Dictionary<int,byte[]> nativeShadows;
+    private Dictionary<int,byte[]> visibleGrass;
     private const string Underlay="Jasper.FrontierGround/Underlay";
     internal static readonly string[] Names={"Stone over Dirt","Open Stone Paving","Green Groundcover","Dark Green Groundcover","Meadow Groundcover","Dark Meadow Groundcover","Frontier Dirt"};
     public override void Entry(IModHelper helper)
     {
         Instance=this;
+        visibleGrass=new Dictionary<int,byte[]>();foreach(var entry in helper.Data.ReadJsonFile<Dictionary<int,string>>("assets/visible-grass-masks.json"))visibleGrass[entry.Key]=Convert.FromBase64String(entry.Value);
         shadowProfile=helper.Data.ReadJsonFile<int[]>("assets/native-shadow-profile.json");
         nativeShadows=new Dictionary<int,byte[]>();foreach(var entry in helper.Data.ReadJsonFile<Dictionary<int,string>>("assets/native-shadow-masks.json"))nativeShadows[entry.Key]=Convert.FromBase64String(entry.Value);
 
@@ -144,7 +146,7 @@ public sealed class ModEntry : Mod
         var key=(season,current,north);if(dirtTextures.TryGetValue(key,out var texture))return texture;
         Texture(season,6,current.Connections,current.Variant);
         var source=atlases[season];var dirt=GroundPixels.Compose(source.Pixels,source.Width,6,current.Connections,current.Variant,stoneMasks);
-        var pixels=DirtBoundary.Compose(source.Pixels,source.Width,dirt,current,north,stoneMasks,nativeGrass,nativeShadows,shadowProfile);
+        var pixels=DirtBoundary.Compose(source.Pixels,source.Width,dirt,current,north,stoneMasks,visibleGrass,nativeShadows,shadowProfile);
         texture=new Texture2D(Game1.graphics.GraphicsDevice,16,16);texture.SetData(pixels);dirtTextures[key]=texture;return texture;
     }
     private static void BlendNativeEdge(SpriteBatch batch,GameLocation location,int x,int y,int style,int direction)
@@ -188,3 +190,4 @@ public sealed class ModEntry : Mod
         return false;
     }
 }
+
