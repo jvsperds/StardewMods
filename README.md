@@ -28,6 +28,7 @@ Meaningful headless checks are available for item transfers and diagnostics:
 ```powershell
 dotnet run --project tests/PickBlock
 dotnet run --project tests/FrameDiagnostics
+dotnet run --project tests/FrontierGround
 ```
 
 Back up saves before trying experimental mods. Frontier Ground adds custom item IDs; remove placed tiles, underlays and stored items before uninstalling it. Interactive fences create persistent save objects and markers; see its integration notes.
@@ -46,3 +47,4 @@ This repository contains custom source, generated numeric palette/opacity lookup
 Mods load artwork from the user's installed game and content packs. No ownership of those artists' work is claimed. See [NOTICE.md](NOTICE.md) and [LICENSE](LICENSE).
 
 Public source hosting is separate from Nexus publication. Nexus pages, redistribution permissions, supported-version matrices and release QA have not yet been finalized.
+
