@@ -15,6 +15,8 @@ public static class DirtBoundary
     public static uint[] GrassContact(uint[] atlas,int width,uint[] grass,int variant,int[] profile,int nativeTile=-1,Dictionary<int,byte[]> grassMasks=null)
     {
         var output=(uint[])grass.Clone();
+        // Unrecognized ground (e.g. Frontier's outdoorsTileSheet2 grass borders) may be grass: show it unshaded.
+        if(nativeTile<0)return output;
         for(int y=1;y<16;y++)for(int x=0;x<16;x++)
         {
             int p=y*16+x;if(grass[p]!=0||NativeGrassAt(nativeTile,p,grassMasks))continue;

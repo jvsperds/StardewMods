@@ -64,6 +64,7 @@ if(!trimmed.Any(c=>c==0))throw new Exception("Fixture grass has no trimmed fring
 if(!DirtBoundary.GrassContact(atlas,width,trimmed,0,profile,175,grassMasks).SequenceEqual(trimmed))throw new Exception("Grass contact shadow painted over native grass");
 if(!DirtBoundary.GrassContact(atlas,width,trimmed,0,profile,GroundPixels.IslandGrass305,grassMasks).SequenceEqual(trimmed))throw new Exception("Grass contact shadow painted over native island grass");
 if(DirtBoundary.GrassContact(atlas,width,trimmed,0,profile,176,grassMasks).SequenceEqual(trimmed))throw new Exception("Grass over native dirt gained no contact shadow");
+if(!DirtBoundary.GrassContact(atlas,width,trimmed,0,profile,-1,grassMasks).SequenceEqual(trimmed))throw new Exception("Grass over unrecognized ground (outdoorsTileSheet2) was shaded");
 // Placed grass on native dirt above placed dirt: the dirt closes its top trim (no bright gap); over native grass it keeps its natural edge.
 var dirtBelow=new GroundCell(176,6,-1,14,0);var plainBelow=GroundPixels.Compose(atlas,width,6,14,0,masks);
 int TopFilled(uint[] px)=>Enumerable.Range(0,64).Count(p=>plainBelow[p]==0&&px[p]!=0);
