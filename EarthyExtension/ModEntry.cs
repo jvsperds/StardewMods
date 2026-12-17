@@ -14,7 +14,6 @@ public sealed class ModEntry : Mod
     private Config Settings;
     private PaletteData Data;
     private Dictionary<uint, uint> Colours;
-    private (uint From, uint To)[] Sources;
 
     private const string FarmerBeansId = "FarmerBeans.PremBuildingsCP";
     private static readonly HashSet<string> FarmerBeansBuildings = new(StringComparer.OrdinalIgnoreCase)
@@ -35,10 +34,9 @@ public sealed class ModEntry : Mod
             return;
         }
         Colours = Data.Colours.ToDictionary(p => uint.Parse(p.Key, NumberStyles.HexNumber), p => uint.Parse(p.Value, NumberStyles.HexNumber));
-        Sources = Colours.Select(p => (p.Key, p.Value)).ToArray();
         bool farmerBeans = Settings.FarmerBeansBuildings && helper.ModRegistry.IsLoaded(FarmerBeansId);
         if (farmerBeans)
-            Monitor.Log("FarmerBeans' Premium Farm Buildings detected; using foliage-aware Earthy recolour for its buildings and Grandpa's Shed.", LogLevel.Debug);
+            Monitor.Log("FarmerBeans' Premium Farm Buildings detected; using full Earthy tone recolour for its buildings and Grandpa's Shed.", LogLevel.Debug);
         helper.ConsoleCommands.Add("earthy_report", "List recoloured textures and changed pixel counts for this session.", (_, _) =>
         {
             foreach (var entry in Report.OrderBy(p => p.Key))
@@ -117,7 +115,7 @@ public sealed class ModEntry : Mod
                     if (fbBuilding || shedPixel)
                     {
                         if (!foliageCache.TryGetValue(original, out recoloured))
-                            foliageCache[original] = recoloured = Palette.RecolourFoliage(original, Colours, Sources);
+                            foliageCache[original] = recoloured = Palette.RecolourEarthy(original, Colours);
                     }
                     else if (cartPixel)
                         recoloured = Palette.Recolour(original, Colours, true);
