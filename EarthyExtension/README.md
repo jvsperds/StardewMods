@@ -23,11 +23,23 @@ conservative palette may leave unmatched colours untouched. Buildings and the tr
 use a restrained warm/desaturated fallback for unmatched colours, preserving neutral metal, white
 snow and dark outlines. This is an approximation of Earthy's palette, not official DaisyNiko artwork.
 
+
+### FarmerBeans' Premium Farm Buildings for SVE
+
+When FarmerBeans' Premium Farm Buildings for SVE (`FarmerBeans.PremBuildingsCP`) is installed and
+`FarmerBeansBuildings` is true (default), its Premium Coop, Premium Barn and Winery textures, plus the
+Grandpa's Shed area it redraws on each seasonal `z_extras` sheet (pixels 0,1344 to 160,1696), get a
+foliage-aware building recolour. Everything follows the normal building pass. Saturated foliage greens
+(vines, ivy, planters) are also pulled toward the greens Earthy uses for the nearest learned source
+colours, so they sit with Earthy grass and trees. The shed area gets this building treatment instead
+of the exact-only map pass. This works on whatever FarmerBeans style/season is loaded, so no FarmerBeans
+artwork is copied or redistributed. Set `FarmerBeansBuildings` to false to return to the generic pass.
+
 ## Installation and rollback
 
 Copy the built DLL, `manifest.json` and `palette.json` into `Mods/EarthyFrontierExtension/`.
 Restart SMAPI. Settings are in that folder's `config.json`: Enabled, FarmBuildings, Tractor,
-FrontierTiles and PlankBridges. Restart after changes. Disable Enabled or remove this one mod folder
+FrontierTiles, PlankBridges, Minecarts and FarmerBeansBuildings. Restart after changes. Disable Enabled or remove this one mod folder
 to undo the extension; no save restoration is needed. Do not delete or revert the base Earthy packs.
 
 Use `earthy_report` in SMAPI's console after visiting areas to list loaded textures and changed pixel

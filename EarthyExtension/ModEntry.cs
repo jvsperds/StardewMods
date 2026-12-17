@@ -14,6 +14,15 @@ public sealed class ModEntry : Mod
     private Config Settings;
     private PaletteData Data;
     private Dictionary<uint, uint> Colours;
+    private (uint From, uint To)[] Sources;
+
+    private const string FarmerBeansId = "FarmerBeans.PremBuildingsCP";
+    private static readonly HashSet<string> FarmerBeansBuildings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Buildings/SVE_PremiumCoop", "Buildings/SVE_PremiumBarn", "Buildings/SVE_Winery"
+    };
+    // Grandpa's Shed area that FarmerBeans redraws on each seasonal z_extras sheet.
+    private static readonly Rectangle FarmerBeansShed = new(0, 1344, 160, 352);
     private readonly Dictionary<string, string> Report = new(StringComparer.OrdinalIgnoreCase);
 
     public override void Entry(IModHelper helper)
@@ -26,6 +35,10 @@ public sealed class ModEntry : Mod
             return;
         }
         Colours = Data.Colours.ToDictionary(p => uint.Parse(p.Key, NumberStyles.HexNumber), p => uint.Parse(p.Value, NumberStyles.HexNumber));
+        Sources = Colours.Select(p => (p.Key, p.Value)).ToArray();
+        bool farmerBeans = Settings.FarmerBeansBuildings && helper.ModRegistry.IsLoaded(FarmerBeansId);
+        if (farmerBeans)
+            Monitor.Log("FarmerBeans' Premium Farm Buildings detected; using foliage-aware Earthy recolour for its buildings and Grandpa's Shed.", LogLevel.Debug);
         helper.ConsoleCommands.Add("earthy_report", "List recoloured textures and changed pixel counts for this session.", (_, _) =>
         {
             foreach (var entry in Report.OrderBy(p => p.Key))
@@ -48,7 +61,10 @@ public sealed class ModEntry : Mod
             bool bridge = Settings.PlankBridges && name.Equals("LooseSprites/SuspensionBridge", StringComparison.OrdinalIgnoreCase);
             bool minecart = Settings.Minecarts && name.StartsWith("Maps/", StringComparison.OrdinalIgnoreCase)
                 && name.EndsWith("_outdoorsTileSheet", StringComparison.OrdinalIgnoreCase);
-            if (!(tractor && Settings.Tractor) && !(building && Settings.FarmBuildings) && !map && !bridge && !minecart)
+            bool fbBuilding = farmerBeans && building && Settings.FarmBuildings && FarmerBeansBuildings.Contains(name);
+            bool fbShed = farmerBeans && name.StartsWith("Maps/", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith("_z_extras", StringComparison.OrdinalIgnoreCase);
+            if (!(tractor && Settings.Tractor) && !(building && Settings.FarmBuildings) && !map && !bridge && !minecart && !fbShed)
                 return;
 
             // Execute after CP's existing Earthy patches. Exclude their rectangles on shared atlases.
@@ -58,9 +74,10 @@ public sealed class ModEntry : Mod
                 var pixels = new Color[image.Data.Width * image.Data.Height];
                 image.Data.GetData(pixels);
                 bool[] allowed = null;
+                if (map || fbShed)
+                    allowed = new bool[pixels.Length];
                 if (map)
                 {
-                    allowed = new bool[pixels.Length];
                     foreach (string cell in Data.Tiles[name])
                     {
                         string[] xy = cell.Split(',');
@@ -84,17 +101,25 @@ public sealed class ModEntry : Mod
                     }
                 }
                 var cache = new Dictionary<uint, uint>();
+                var foliageCache = new Dictionary<uint, uint>();
                 int changed = 0;
                 for (int i = 0; i < pixels.Length; i++)
                 {
                     int x = i % image.Data.Width, y = i / image.Data.Width;
                     // Two stacked vanilla cart sprite cells; exclude the bus, track, lamps and UI.
                     bool cartPixel = minecart && x >= 128 && x < 144 && y >= 592 && y < 624;
-                    if (allowed != null && !allowed[i] && !cartPixel || !map && minecart && !cartPixel)
+                    // FarmerBeans' shed artwork is a building, so it gets the building treatment instead of exact-only map colours.
+                    bool shedPixel = fbShed && FarmerBeansShed.Contains(x, y);
+                    if (allowed != null && !allowed[i] && !cartPixel && !shedPixel || !map && minecart && !cartPixel)
                         continue;
                     uint original = pixels[i].PackedValue;
                     uint recoloured;
-                    if (cartPixel)
+                    if (fbBuilding || shedPixel)
+                    {
+                        if (!foliageCache.TryGetValue(original, out recoloured))
+                            foliageCache[original] = recoloured = Palette.RecolourFoliage(original, Colours, Sources);
+                    }
+                    else if (cartPixel)
                         recoloured = Palette.Recolour(original, Colours, true);
                     else if (!cache.TryGetValue(original, out recoloured))
                     {
@@ -122,6 +147,7 @@ public sealed class Config
     public bool FrontierTiles { get; set; } = true;
     public bool PlankBridges { get; set; } = true;
     public bool Minecarts { get; set; } = true;
+    public bool FarmerBeansBuildings { get; set; } = true;
 }
 
 public sealed class PaletteData

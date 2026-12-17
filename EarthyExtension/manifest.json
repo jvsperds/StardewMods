@@ -1,8 +1,8 @@
 {
   "Name": "Earthy Frontier Extension",
   "Author": "Jasper",
-  "Version": "1.0.0",
-  "Description": "Palette-only compatibility for Frontier buildings, shared map textures, plank bridges and Tractor Mod.",
+  "Version": "1.1.0",
+  "Description": "Palette-only compatibility for Frontier buildings, shared map textures, plank bridges, Tractor Mod and FarmerBeans' Premium Farm Buildings.",
   "UniqueID": "Jasper.EarthyFrontierExtension",
   "EntryDll": "EarthyExtension.dll",
   "MinimumApiVersion": "4.0.0",
@@ -10,6 +10,7 @@
     { "UniqueID": "DaisyNiko.EarthyRecolour", "IsRequired": true },
     { "UniqueID": "SeaSea.SVE.Earthy", "IsRequired": false },
     { "UniqueID": "flashshifter.FrontierFarm", "IsRequired": true },
-    { "UniqueID": "Pathoschild.TractorMod", "IsRequired": false }
+    { "UniqueID": "Pathoschild.TractorMod", "IsRequired": false },
+    { "UniqueID": "FarmerBeans.PremBuildingsCP", "IsRequired": false }
   ]
 }
