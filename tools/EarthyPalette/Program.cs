@@ -7,6 +7,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
+if (args.Length == 3 && args[0] == "--interiors")
+{
+    InteriorPalette.Run(args[1], args[2]);
+    return;
+}
+
 string repo = args[0];
 string mods = args[1];
 string game = Directory.GetParent(mods)!.FullName;

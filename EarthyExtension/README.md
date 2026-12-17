@@ -37,11 +37,27 @@ for greens and yellows, and a faint olive cast on neutrals. Roofs, walls, trim a
 This works on whatever FarmerBeans style/season is loaded, so no FarmerBeans artwork is copied or
 redistributed. Set `FarmerBeansBuildings` to false to return to the generic pass.
 
+### Farmhouse Basement 1.6 port
+
+The local 1.6 port of the 2016 Farmhouse Basement Mod (`Jasper.FarmhouseBasementPort`) loads the bathroom
+tiles that have no 1.6 `farmhouse_tiles` equivalent as `Maps/Jasper_FarmhouseBasementPort_tiles`. Earthy
+Interiors never sees that sheet, so this extension recolours it with Earthy Interiors' own tone when
+`FarmhouseBasementPort` is true (default). The rest of the port uses vanilla sheets that Earthy Interiors
+already covers.
+
+The interior tone is measured separately from the building tone, from the vanilla `farmhouse_tiles`,
+`townInterior`, `walls_and_floors` and `bathhouse_tiles` against Earthy Interiors' versions (1,381
+high-confidence colour pairs). Compared with the building tone it is more muted in blues and purples,
+pushes blues toward teal-grey, and gives neutrals a faint cool cast instead of an olive one. Only the
+tone is applied: Earthy Interiors' exact colour pairs come from hand-painted sheets where one colour can be
+repainted for a specific object, and on unrelated art they misfire (a purple rug turning orange, wood
+turning near-black).
+
 ## Installation and rollback
 
 Copy the built DLL, `manifest.json` and `palette.json` into `Mods/EarthyFrontierExtension/`.
 Restart SMAPI. Settings are in that folder's `config.json`: Enabled, FarmBuildings, Tractor,
-FrontierTiles, PlankBridges, Minecarts, FarmerBeansBuildings and FullEarthyTone. Restart after changes. Disable Enabled or remove this one mod folder
+FrontierTiles, PlankBridges, Minecarts, FarmerBeansBuildings, FullEarthyTone and FarmhouseBasementPort. Restart after changes. Disable Enabled or remove this one mod folder
 to undo the extension; no save restoration is needed. Do not delete or revert the base Earthy packs.
 
 Use `earthy_report` in SMAPI's console after visiting areas to list loaded textures and changed pixel
@@ -64,3 +80,11 @@ Rebuild that snapshot if you change Earthy SVE's selected patches.
 
 In this standalone repository, the palette generator's first argument is a separate SVE source checkout containing the original Frontier maps. Supply this repository's EarthyExtension/palette.json path as a third argument to write the regenerated lookup table here.
 
+
+The interior tone has its own mode, which needs only the game and DaisyNiko's Earthy Interiors. It rewrites
+`InteriorTone` in palette.json and leaves the rest of the file untouched:
+
+`dotnet run --project tools/EarthyPalette -- --interiors "<game Mods folder>" EarthyExtension/palette.json`
+
+It prints the measured tone and how close it gets to Earthy Interiors (mean OKLab distance on the learned
+pairs, against the building tone and against no recolour), and checks that alpha and transparency are kept.

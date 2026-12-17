@@ -22,6 +22,12 @@ public sealed class ModEntry : Mod
     };
     // Grandpa's Shed area that FarmerBeans redraws on each seasonal z_extras sheet.
     private static readonly Rectangle FarmerBeansShed = new(0, 1344, 160, 352);
+    // Tilesheet of the local Farmhouse Basement 1.6 port: 2016 bathroom tiles that have no 1.6 farmhouse_tiles
+    // equivalent, so Earthy Interiors never recolours them.
+    private const string BasementPortId = "Jasper.FarmhouseBasementPort";
+    private const string BasementPortTiles = "Maps/Jasper_FarmhouseBasementPort_tiles";
+    private static readonly Dictionary<uint, uint> NoReplacements = new();
+    private Palette.Tone InteriorTone;
     private readonly Dictionary<string, string> Report = new(StringComparer.OrdinalIgnoreCase);
 
     public override void Entry(IModHelper helper)
@@ -35,6 +41,11 @@ public sealed class ModEntry : Mod
         }
         Colours = Data.Colours.ToDictionary(p => uint.Parse(p.Key, NumberStyles.HexNumber), p => uint.Parse(p.Value, NumberStyles.HexNumber));
         bool farmerBeans = Settings.FarmerBeansBuildings && helper.ModRegistry.IsLoaded(FarmerBeansId);
+        InteriorTone = Data.InteriorTone?.IsValid() == true ? Data.InteriorTone : null;
+        if (Settings.FarmhouseBasementPort && helper.ModRegistry.IsLoaded(BasementPortId))
+            Monitor.Log(InteriorTone != null
+                ? "Farmhouse Basement 1.6 port detected; using the Earthy Interiors tone for its bathroom tiles."
+                : "Farmhouse Basement 1.6 port detected, but palette.json has no InteriorTone; its tiles are left unchanged.", LogLevel.Debug);
         if (farmerBeans)
             Monitor.Log("FarmerBeans' Premium Farm Buildings detected; using full Earthy tone recolour for its buildings and Grandpa's Shed.", LogLevel.Debug);
         helper.ConsoleCommands.Add("earthy_report", "List recoloured textures and changed pixel counts for this session.", (_, _) =>
@@ -64,7 +75,9 @@ public sealed class ModEntry : Mod
                 && (Settings.FullEarthyTone || farmerBeans && FarmerBeansBuildings.Contains(name));
             bool fbShed = farmerBeans && name.StartsWith("Maps/", StringComparison.OrdinalIgnoreCase)
                 && name.EndsWith("_z_extras", StringComparison.OrdinalIgnoreCase);
-            if (!(tractor && Settings.Tractor) && !(building && Settings.FarmBuildings) && !map && !bridge && !minecart && !fbShed)
+            bool interior = Settings.FarmhouseBasementPort && InteriorTone != null
+                && name.Equals(BasementPortTiles, StringComparison.OrdinalIgnoreCase);
+            if (!(tractor && Settings.Tractor) && !(building && Settings.FarmBuildings) && !map && !bridge && !minecart && !fbShed && !interior)
                 return;
 
             // Execute after CP's existing Earthy patches. Exclude their rectangles on shared atlases.
@@ -114,7 +127,13 @@ public sealed class ModEntry : Mod
                         continue;
                     uint original = pixels[i].PackedValue;
                     uint recoloured;
-                    if (fullTone || shedPixel)
+                    if (interior)
+                    {
+                        // Tone only: exact Earthy Interiors replacements are object-specific repaints and misfire on unrelated art.
+                        if (!toneCache.TryGetValue(original, out recoloured))
+                            toneCache[original] = recoloured = Palette.RecolourEarthy(original, NoReplacements, InteriorTone);
+                    }
+                    else if (fullTone || shedPixel)
                     {
                         if (!toneCache.TryGetValue(original, out recoloured))
                             toneCache[original] = recoloured = Palette.RecolourEarthy(original, Colours);
@@ -149,16 +168,19 @@ public sealed class Config
     public bool Minecarts { get; set; } = true;
     public bool FarmerBeansBuildings { get; set; } = true;
     public bool FullEarthyTone { get; set; } = true;
+    public bool FarmhouseBasementPort { get; set; } = true;
 }
 
-public sealed class PaletteData
+internal sealed class PaletteData
 {
     public Dictionary<string, string> Colours { get; set; } = new();
+    // Earthy Interiors' measured colour shift (tools/EarthyPalette --interiors).
+    public Palette.Tone InteriorTone { get; set; }
     public Dictionary<string, HashSet<string>> Tiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, List<Area>> Protected { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
-public sealed class Area
+internal sealed class Area
 {
     public int X { get; set; }
     public int Y { get; set; }
