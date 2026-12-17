@@ -59,7 +59,9 @@ public sealed class ModEntry : Mod
             bool bridge = Settings.PlankBridges && name.Equals("LooseSprites/SuspensionBridge", StringComparison.OrdinalIgnoreCase);
             bool minecart = Settings.Minecarts && name.StartsWith("Maps/", StringComparison.OrdinalIgnoreCase)
                 && name.EndsWith("_outdoorsTileSheet", StringComparison.OrdinalIgnoreCase);
-            bool fbBuilding = farmerBeans && building && Settings.FarmBuildings && FarmerBeansBuildings.Contains(name);
+            // Full Earthy tone for every farm building; FarmerBeans' buildings always get it while that integration is on.
+            bool fullTone = building && Settings.FarmBuildings
+                && (Settings.FullEarthyTone || farmerBeans && FarmerBeansBuildings.Contains(name));
             bool fbShed = farmerBeans && name.StartsWith("Maps/", StringComparison.OrdinalIgnoreCase)
                 && name.EndsWith("_z_extras", StringComparison.OrdinalIgnoreCase);
             if (!(tractor && Settings.Tractor) && !(building && Settings.FarmBuildings) && !map && !bridge && !minecart && !fbShed)
@@ -99,7 +101,7 @@ public sealed class ModEntry : Mod
                     }
                 }
                 var cache = new Dictionary<uint, uint>();
-                var foliageCache = new Dictionary<uint, uint>();
+                var toneCache = new Dictionary<uint, uint>();
                 int changed = 0;
                 for (int i = 0; i < pixels.Length; i++)
                 {
@@ -112,10 +114,10 @@ public sealed class ModEntry : Mod
                         continue;
                     uint original = pixels[i].PackedValue;
                     uint recoloured;
-                    if (fbBuilding || shedPixel)
+                    if (fullTone || shedPixel)
                     {
-                        if (!foliageCache.TryGetValue(original, out recoloured))
-                            foliageCache[original] = recoloured = Palette.RecolourEarthy(original, Colours);
+                        if (!toneCache.TryGetValue(original, out recoloured))
+                            toneCache[original] = recoloured = Palette.RecolourEarthy(original, Colours);
                     }
                     else if (cartPixel)
                         recoloured = Palette.Recolour(original, Colours, true);
@@ -146,6 +148,7 @@ public sealed class Config
     public bool PlankBridges { get; set; } = true;
     public bool Minecarts { get; set; } = true;
     public bool FarmerBeansBuildings { get; set; } = true;
+    public bool FullEarthyTone { get; set; } = true;
 }
 
 public sealed class PaletteData

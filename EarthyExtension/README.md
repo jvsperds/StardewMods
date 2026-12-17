@@ -19,9 +19,10 @@ lighting masks and mist/shadow sheets are not blanket-tinted.
 
 Exact replacements are learned from aligned vanilla/SVE and installed Earthy textures, requiring
 at least 8 matching pixels and 70% agreement. Map/bridge textures use exact replacements only; a
-conservative palette may leave unmatched colours untouched. Buildings and the tractor additionally
-use a restrained warm/desaturated fallback for unmatched colours, preserving neutral metal, white
-snow and dark outlines. This is an approximation of Earthy's palette, not official DaisyNiko artwork.
+conservative palette may leave unmatched colours untouched. Farm buildings get the full Earthy tone
+for unmatched colours (see the FarmerBeans section below for how it is measured); set `FullEarthyTone`
+to false to return them to the older, lighter warm/desaturated fallback. The tractor always uses that
+lighter fallback, which preserves neutral metal, white snow and dark outlines. This is an approximation of Earthy's palette, not official DaisyNiko artwork.
 
 
 ### FarmerBeans' Premium Farm Buildings for SVE
@@ -29,7 +30,7 @@ snow and dark outlines. This is an approximation of Earthy's palette, not offici
 When FarmerBeans' Premium Farm Buildings for SVE (`FarmerBeans.PremBuildingsCP`) is installed and
 `FarmerBeansBuildings` is true (default), its Premium Coop, Premium Barn and Winery textures, plus the
 Grandpa's Shed area it redraws on each seasonal `z_extras` sheet (pixels 0,1344 to 160,1696), get the
-full Earthy tone instead of the mild building fallback. Exact Earthy replacements apply first; every other
+full Earthy tone even when `FullEarthyTone` is false. Exact Earthy replacements apply first; every other
 colour gets Earthy's measured shift in OKLCh, taken from the learned palette pairs: per-hue chroma ratio
 (about 0.5 to 0.7), darkening that grows with lightness (about -0.03 to -0.11 L), olive-leaning hue drift
 for greens and yellows, and a faint olive cast on neutrals. Roofs, walls, trim and foliage are all covered.
@@ -40,7 +41,7 @@ redistributed. Set `FarmerBeansBuildings` to false to return to the generic pass
 
 Copy the built DLL, `manifest.json` and `palette.json` into `Mods/EarthyFrontierExtension/`.
 Restart SMAPI. Settings are in that folder's `config.json`: Enabled, FarmBuildings, Tractor,
-FrontierTiles, PlankBridges, Minecarts and FarmerBeansBuildings. Restart after changes. Disable Enabled or remove this one mod folder
+FrontierTiles, PlankBridges, Minecarts, FarmerBeansBuildings and FullEarthyTone. Restart after changes. Disable Enabled or remove this one mod folder
 to undo the extension; no save restoration is needed. Do not delete or revert the base Earthy packs.
 
 Use `earthy_report` in SMAPI's console after visiting areas to list loaded textures and changed pixel
