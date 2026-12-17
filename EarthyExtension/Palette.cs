@@ -33,22 +33,43 @@ internal static class Palette
         return alpha | (uint)r | ((uint)g << 8) | ((uint)b << 16);
     }
 
-    // Earthy's average shift per OKLCh hue band (bands centred on 15, 45, ... 345 degrees), measured with
-    // tools/EarthyPalette from the learned vanilla/SVE -> Earthy pairs: chroma ratio and hue shift.
-    private static readonly double[] ChromaRatio = { 0.59, 0.59, 0.49, 0.55, 0.57, 0.69, 0.58, 0.56, 0.53, 0.61, 0.53, 0.62 };
-    private static readonly double[] HueShift = { 2.1, -1.5, -5.4, -10.4, -1.2, -4.5, 10.4, 8.5, 3.3, 2.4, 1.6, 8.7 };
-    // Lightness change by source lightness (0.2, 0.5, 0.7, 0.9) for coloured and neutral pixels.
-    private static readonly double[] ChromaticLightness = { -0.027, -0.061, -0.085, -0.109 };
-    private static readonly double[] NeutralLightness = { -0.004, -0.032, -0.071, -0.065 };
-    private static readonly double[] LightnessStops = { 0.2, 0.5, 0.7, 0.9 };
+    /// <summary>
+    /// Earthy's average colour shift in OKLCh: per hue band (bands centred on 15, 45, ... 345 degrees) a chroma
+    /// ratio and hue shift, a lightness change by source lightness (0.2, 0.5, 0.7, 0.9) for coloured and neutral
+    /// pixels, and the faint cast Earthy gives neutrals.
+    /// </summary>
+    internal sealed class Tone
+    {
+        public double[] ChromaRatio { get; set; }
+        public double[] HueShift { get; set; }
+        public double[] ChromaticLightness { get; set; }
+        public double[] NeutralLightness { get; set; }
+        public double NeutralChroma { get; set; } = 0.012;
+        public double NeutralHue { get; set; } = 95;
+
+        internal bool IsValid() => ChromaRatio?.Length == 12 && HueShift?.Length == 12
+            && ChromaticLightness?.Length == 4 && NeutralLightness?.Length == 4;
+    }
+
+    /// <summary>Measured with tools/EarthyPalette from the learned vanilla/SVE -> Earthy building and map pairs.</summary>
+    internal static readonly Tone Buildings = new()
+    {
+        ChromaRatio = new[] { 0.59, 0.59, 0.49, 0.55, 0.57, 0.69, 0.58, 0.56, 0.53, 0.61, 0.53, 0.62 },
+        HueShift = new[] { 2.1, -1.5, -5.4, -10.4, -1.2, -4.5, 10.4, 8.5, 3.3, 2.4, 1.6, 8.7 },
+        ChromaticLightness = new[] { -0.027, -0.061, -0.085, -0.109 },
+        NeutralLightness = new[] { -0.004, -0.032, -0.071, -0.065 },
+    };
+
+    internal static readonly double[] LightnessStops = { 0.2, 0.5, 0.7, 0.9 };
 
     /// <summary>
-    /// Full Earthy tone for third-party building art with no learned palette of its own: exact Earthy
-    /// replacements first, otherwise Earthy's measured per-hue desaturation, darkening and hue drift in
-    /// OKLCh. Neutrals darken slightly and pick up Earthy's faint olive cast. Alpha is never changed.
+    /// Full Earthy tone for art with no learned palette of its own: exact Earthy replacements first, otherwise
+    /// the tone's per-hue desaturation, darkening and hue drift in OKLCh. Neutrals darken slightly and pick up the
+    /// tone's faint cast. Defaults to the building tone. Alpha is never changed.
     /// </summary>
-    internal static uint RecolourEarthy(uint colour, IReadOnlyDictionary<uint, uint> replacements)
+    internal static uint RecolourEarthy(uint colour, IReadOnlyDictionary<uint, uint> replacements, Tone tone = null)
     {
+        tone ??= Buildings;
         uint alpha = colour & 0xff000000;
         if (alpha != 0xff000000)
             return colour;
@@ -63,15 +84,15 @@ internal static class Palette
             hue += 360;
 
         // Coloured result.
-        double newC = c * Band(ChromaRatio, hue);
-        double newH = (hue + Band(HueShift, hue)) * Math.PI / 180;
-        double cl = l + Stops(ChromaticLightness, l);
+        double newC = c * Band(tone.ChromaRatio, hue);
+        double newH = (hue + Band(tone.HueShift, hue)) * Math.PI / 180;
+        double cl = l + Stops(tone.ChromaticLightness, l);
         double ca = newC * Math.Cos(newH), cb = newC * Math.Sin(newH);
 
-        // Neutral result: keep a little of the original cast, add Earthy's olive tint.
-        double tint = 95 * Math.PI / 180;
-        double nl = l + Stops(NeutralLightness, l);
-        double na = a * 0.5 + 0.012 * Math.Cos(tint), nb = b * 0.5 + 0.012 * Math.Sin(tint);
+        // Neutral result: keep a little of the original cast, add the tone's neutral cast.
+        double tint = tone.NeutralHue * Math.PI / 180;
+        double nl = l + Stops(tone.NeutralLightness, l);
+        double na = a * 0.5 + tone.NeutralChroma * Math.Cos(tint), nb = b * 0.5 + tone.NeutralChroma * Math.Sin(tint);
 
         // Low-chroma hues are unstable; blend from neutral to coloured between chroma 0.02 and 0.06.
         double w = Math.Clamp((c - 0.02) / 0.04, 0, 1);
@@ -106,7 +127,7 @@ internal static class Palette
     private static double ToGamma(double x) => x <= 0.0031308 ? x * 12.92 : 1.055 * Math.Pow(x, 1 / 2.4) - 0.055;
 
     // Packed colours keep red in the low byte, as MonoGame's Color.PackedValue does.
-    private static (double L, double A, double B) ToOklab(uint rgb)
+    internal static (double L, double A, double B) ToOklab(uint rgb)
     {
         double r = ToLinear((rgb & 255) / 255.0), g = ToLinear(((rgb >> 8) & 255) / 255.0), b = ToLinear(((rgb >> 16) & 255) / 255.0);
         double l = Math.Cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
@@ -117,7 +138,7 @@ internal static class Palette
                 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
     }
 
-    private static uint FromOklab(double L, double A, double B)
+    internal static uint FromOklab(double L, double A, double B)
     {
         double l = Math.Pow(L + 0.3963377774 * A + 0.2158037573 * B, 3);
         double m = Math.Pow(L - 0.1055613458 * A - 0.0638541728 * B, 3);
