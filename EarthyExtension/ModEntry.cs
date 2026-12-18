@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
@@ -28,6 +31,11 @@ public sealed class ModEntry : Mod
     private const string BasementPortTiles = "Maps/Jasper_FarmhouseBasementPort_tiles";
     private static readonly Dictionary<uint, uint> NoReplacements = new();
     private Palette.Tone InteriorTone;
+    // Horse Overhaul draws its own stable.png straight from its mod folder, so AssetRequested never sees it.
+    private const string HorseOverhaulId = "Goldenrevolver.HorseOverhaul";
+    private static ModEntry Instance;
+    private static MethodInfo UsesOwnStable;
+    private static readonly ConditionalWeakTable<Texture2D, object> RecolouredStables = new();
     private readonly Dictionary<string, string> Report = new(StringComparer.OrdinalIgnoreCase);
 
     public override void Entry(IModHelper helper)
@@ -48,6 +56,8 @@ public sealed class ModEntry : Mod
                 : "Farmhouse Basement 1.6 port detected, but palette.json has no InteriorTone; its tiles are left unchanged.", LogLevel.Debug);
         if (farmerBeans)
             Monitor.Log("FarmerBeans' Premium Farm Buildings detected; using full Earthy tone recolour for its buildings and Grandpa's Shed.", LogLevel.Debug);
+        if (Settings.Enabled && Settings.FarmBuildings && helper.ModRegistry.IsLoaded(HorseOverhaulId))
+            helper.Events.GameLoop.GameLaunched += (_, _) => PatchHorseOverhaul();
         helper.ConsoleCommands.Add("earthy_report", "List recoloured textures and changed pixel counts for this session.", (_, _) =>
         {
             foreach (var entry in Report.OrderBy(p => p.Key))
@@ -60,6 +70,7 @@ public sealed class ModEntry : Mod
             string name = e.NameWithoutLocale.Name.Replace('\\', '/');
             bool tractor = name.Equals("Mods/Pathoschild.TractorMod/Tractor", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("Mods/Pathoschild.TractorMod/Garage", StringComparison.OrdinalIgnoreCase);
+            bool garage = name.Equals("Mods/Pathoschild.TractorMod/Garage", StringComparison.OrdinalIgnoreCase);
             bool building = name.StartsWith("Buildings/", StringComparison.OrdinalIgnoreCase)
                 && !name.Contains("PaintMask", StringComparison.OrdinalIgnoreCase)
                 && !name.EndsWith("/Error", StringComparison.OrdinalIgnoreCase)
@@ -71,8 +82,10 @@ public sealed class ModEntry : Mod
             bool minecart = Settings.Minecarts && name.StartsWith("Maps/", StringComparison.OrdinalIgnoreCase)
                 && name.EndsWith("_outdoorsTileSheet", StringComparison.OrdinalIgnoreCase);
             // Full Earthy tone for every farm building; FarmerBeans' buildings always get it while that integration is on.
+            // The tractor garage is a building too, but follows the Tractor switch.
             bool fullTone = building && Settings.FarmBuildings
-                && (Settings.FullEarthyTone || farmerBeans && FarmerBeansBuildings.Contains(name));
+                && (Settings.FullEarthyTone || farmerBeans && FarmerBeansBuildings.Contains(name))
+                || garage && Settings.Tractor && Settings.FullEarthyTone;
             bool fbShed = farmerBeans && name.StartsWith("Maps/", StringComparison.OrdinalIgnoreCase)
                 && name.EndsWith("_z_extras", StringComparison.OrdinalIgnoreCase);
             bool interior = Settings.FarmhouseBasementPort && InteriorTone != null
@@ -155,6 +168,57 @@ public sealed class ModEntry : Mod
                 Report[name] = $"{changed:N0} pixels recoloured; dimensions {image.Data.Width}x{image.Data.Height} preserved";
             }, (AssetEditPriority)10000);
         };
+    }
+
+    private void PatchHorseOverhaul()
+    {
+        try
+        {
+            Type type = AccessTools.TypeByName("HorseOverhaul.HorseOverhaul");
+            MethodInfo empty = type == null ? null : AccessTools.PropertyGetter(type, "EmptyTroughTexture");
+            MethodInfo filled = type == null ? null : AccessTools.PropertyGetter(type, "FilledTroughTexture");
+            UsesOwnStable = type == null ? null : AccessTools.PropertyGetter(type, "UsingMyStableTextures");
+            if (empty == null || filled == null || UsesOwnStable == null)
+            {
+                Monitor.Log("Horse Overhaul's stable textures weren't found (its code may have changed); its stable keeps its original colours.", LogLevel.Warn);
+                return;
+            }
+            Instance = this;
+            var harmony = new Harmony(ModManifest.UniqueID);
+            var postfix = new HarmonyMethod(typeof(ModEntry), nameof(AfterStableTexture));
+            harmony.Patch(empty, postfix: postfix);
+            harmony.Patch(filled, postfix: postfix);
+            Monitor.Log("Horse Overhaul detected; recolouring its stable and water trough.", LogLevel.Debug);
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log($"Couldn't patch Horse Overhaul; its stable keeps its original colours.\n{ex}", LogLevel.Warn);
+        }
+    }
+
+    /// <summary>Recolour each stable texture Horse Overhaul builds, once, after its trough overlays are merged.</summary>
+    private static void AfterStableTexture(object __instance, Texture2D __result)
+    {
+        // Otherwise it copies Buildings/Stable, which the asset edit has already recoloured.
+        if (__result == null || RecolouredStables.TryGetValue(__result, out _) || !(bool)UsesOwnStable.Invoke(__instance, null))
+            return;
+        RecolouredStables.Add(__result, null);
+        var pixels = new Color[__result.Width * __result.Height];
+        __result.GetData(pixels);
+        int changed = 0;
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            uint original = pixels[i].PackedValue;
+            uint recoloured = Instance.Settings.FullEarthyTone
+                ? Palette.RecolourEarthy(original, Instance.Colours)
+                : Palette.Recolour(original, Instance.Colours, true);
+            if (original == recoloured)
+                continue;
+            pixels[i] = new Color { PackedValue = recoloured };
+            changed++;
+        }
+        __result.SetData(pixels);
+        Instance.Report[__result.Name ?? "Horse Overhaul stable"] = $"{changed:N0} pixels recoloured; dimensions {__result.Width}x{__result.Height} preserved";
     }
 }
 

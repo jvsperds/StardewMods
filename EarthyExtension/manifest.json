@@ -1,8 +1,8 @@
 {
   "Name": "Earthy Frontier Extension",
   "Author": "Jasper",
-  "Version": "1.3.0",
-  "Description": "Palette-only compatibility for Frontier buildings, shared map textures, plank bridges, Tractor Mod, FarmerBeans' Premium Farm Buildings and the Farmhouse Basement 1.6 port.",
+  "Version": "1.4.0",
+  "Description": "Palette-only compatibility for Frontier buildings, shared map textures, plank bridges, Tractor Mod, Horse Overhaul, FarmerBeans' Premium Farm Buildings and the Farmhouse Basement 1.6 port.",
   "UniqueID": "Jasper.EarthyFrontierExtension",
   "EntryDll": "EarthyExtension.dll",
   "MinimumApiVersion": "4.0.0",
@@ -11,6 +11,7 @@
     { "UniqueID": "SeaSea.SVE.Earthy", "IsRequired": false },
     { "UniqueID": "flashshifter.FrontierFarm", "IsRequired": true },
     { "UniqueID": "Pathoschild.TractorMod", "IsRequired": false },
+    { "UniqueID": "Goldenrevolver.HorseOverhaul", "IsRequired": false },
     { "UniqueID": "FarmerBeans.PremBuildingsCP", "IsRequired": false },
     { "UniqueID": "Jasper.FarmhouseBasementPort", "IsRequired": false }
   ]
