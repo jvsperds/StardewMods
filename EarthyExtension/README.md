@@ -8,6 +8,8 @@ No maps, collision, quest conditions, save data or building definitions are edit
 
 - Farm building textures loaded from `Buildings/`, including the farmhouse, cabins, all barn/coop
   upgrades, greenhouse, stable, shed upgrades, silo, mill, well, fish pond, obelisks, clock and huts.
+- Horse Overhaul's own stable, including its full and empty water trough (a Harmony patch, because that mod
+  loads the image from its own folder). Follows FarmBuildings.
 - Tractor Mod's public Tractor and Garage textures. Painting masks and toolbar/buff icons are excluded.
 - Seasonal shared atlas cells referenced by Frontier's standard/sandbox maps, map patches and added
   locations, including wooden plank bridge tiles. Shared cells can also affect scenery outside Frontier.
@@ -21,7 +23,7 @@ Exact replacements are learned from aligned vanilla/SVE and installed Earthy tex
 at least 8 matching pixels and 70% agreement. Map/bridge textures use exact replacements only; a
 conservative palette may leave unmatched colours untouched. Farm buildings get the full Earthy tone
 for unmatched colours (see the FarmerBeans section below for how it is measured); set `FullEarthyTone`
-to false to return them to the older, lighter warm/desaturated fallback. The tractor always uses that
+to false to return them to the older, lighter warm/desaturated fallback. The garage gets the full tone too. The tractor always uses that
 lighter fallback, which preserves neutral metal, white snow and dark outlines. This is an approximation of Earthy's palette, not official DaisyNiko artwork.
 
 
