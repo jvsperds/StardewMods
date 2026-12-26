@@ -1,6 +1,6 @@
 param([switch]$Package)
 $ErrorActionPreference = 'Stop'
-$projects = @('PickBlock','EarthyExtension','FrontierGround','FrameDiagnostics')
+$projects = @('PickBlock','EarthyExtension','FrontierGround','FrameDiagnostics','BetterCraftingBridge')
 foreach ($project in $projects) {
     dotnet build (Join-Path $PSScriptRoot "$project/$project.csproj") --nologo -v minimal
     if ($LASTEXITCODE -ne 0) { throw "Build failed: $project" }
