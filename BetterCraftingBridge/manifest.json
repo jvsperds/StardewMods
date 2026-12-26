@@ -1,0 +1,14 @@
+{
+  "Name": "Better Crafting Bridge",
+  "Author": "Jasper",
+  "Version": "1.0.0",
+  "Description": "Stops Walk of Life - Rebirth from crashing Better Crafting's menu inside Better Game Menu.",
+  "UniqueID": "Jasper.BetterCraftingBridge",
+  "EntryDll": "BetterCraftingBridge.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "leclair.bettercrafting", "IsRequired": false },
+    { "UniqueID": "leclair.bettergamemenu", "IsRequired": false },
+    { "UniqueID": "DaLion.Professions", "IsRequired": false }
+  ]
+}

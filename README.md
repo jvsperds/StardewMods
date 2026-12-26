@@ -10,6 +10,7 @@ These are experimental projects developed and tested in one heavily modded save.
 | [Earthy Frontier Extension](EarthyExtension) | Palette compatibility for buildings, Frontier tiles, bridges, minecarts and Tractor Mod. | Visual coverage varies by recolour and mod configuration. |
 | [Frontier Ground](FrontierGround) | Craftable native-style stone, dirt and connected green/meadow groundcover. | Active development; native edge/shadow integration needs further in-game QC. |
 | [Frame Diagnostics](FrameDiagnostics) | Records frame hitches, asset loads, invalidations and GC correlations. | Optional diagnostic; retired from the author's active mod setup. |
+| [Better Crafting Bridge](BetterCraftingBridge) | Fixes crafting menu crashes between Better Crafting, Better Game Menu and Walk of Life - Rebirth. | Built for specific mod versions; remove once fixed upstream. |
 | [Interactive Frontier Fences](integrations/FrontierFences) | Converts known painted Frontier fences into normal fence objects. | SVE source integration, **not a standalone installable mod**. |
 
 ## Build
